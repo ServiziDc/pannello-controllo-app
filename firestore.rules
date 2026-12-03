@@ -1,0 +1,13 @@
+// Da AGGIUNGERE alle regole esistenti del progetto gama-service,
+// dentro match /databases/{database}/documents { ... }
+// Non sostituire le altre regole: aggiungi solo questo blocco.
+
+match /app_stato/{appId} {
+  // lettura libera: ogni app deve poter sapere se e' accesa,
+  // anche prima di qualunque login
+  allow read: if true;
+
+  // scrittura solo dall'account amministrazione
+  allow write: if request.auth != null
+               && request.auth.token.email == 'amministrazione@gama-service.com';
+}

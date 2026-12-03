@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#11161d">
+<title>Controllo App - Gama Service</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#11161d; --card:#19202a; --card2:#1f2733; --bordo:#2b3542;
+    --testo:#e9eef5; --soft:#9aa6b4; --arancio:#f59014;
+    --verde:#2fbf71; --rosso:#e5484d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--testo);
+       font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+       -webkit-font-smoothing:antialiased}
+  header{position:sticky;top:0;z-index:10;background:rgba(17,22,29,.92);
+         backdrop-filter:blur(8px);border-bottom:1px solid var(--bordo);
+         padding:14px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header h1{font-size:17px;margin:0;font-weight:650;letter-spacing:.2px}
+  header .ver{font-size:11px;color:var(--soft);background:var(--card2);
+              padding:2px 7px;border-radius:999px;border:1px solid var(--bordo)}
+  header .sp{flex:1}
+  main{padding:18px;max-width:900px;margin:0 auto}
+
+  button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid var(--bordo);
+         background:var(--card2);color:var(--testo);padding:8px 13px;transition:.15s}
+  button:hover{border-color:#3d4a5c}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .b-arancio{background:var(--arancio);border-color:var(--arancio);color:#1a1205;font-weight:600}
+  .b-rosso{background:transparent;border-color:#5a2a2c;color:#f08b8e}
+  .b-verde{background:transparent;border-color:#1f5b3e;color:#6fd9a4}
+
+  /* login */
+  #login{max-width:360px;margin:12vh auto;padding:26px;background:var(--card);
+         border:1px solid var(--bordo);border-radius:16px}
+  #login h2{margin:0 0 4px;font-size:19px}
+  #login p{margin:0 0 20px;color:var(--soft);font-size:13px}
+  input{width:100%;padding:11px 13px;margin-bottom:11px;border-radius:9px;
+        border:1px solid var(--bordo);background:#141a22;color:var(--testo);font:inherit}
+  input:focus{outline:none;border-color:var(--arancio)}
+  .errore{color:#f08b8e;font-size:13px;min-height:18px;margin:4px 0 0}
+
+  /* barra azioni */
+  .azioni{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:18px}
+
+  /* gruppi */
+  .gruppo{margin-bottom:22px}
+  .gruppo-top{display:flex;align-items:center;gap:10px;margin:0 2px 9px}
+  .gruppo-top h2{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;
+                 color:var(--soft);margin:0;font-weight:650}
+  .gruppo-top .linea{flex:1;height:1px;background:var(--bordo)}
+  .gruppo-top button{padding:4px 9px;font-size:12px}
+
+  /* riga app */
+  .app{display:flex;align-items:center;gap:13px;padding:13px 15px;background:var(--card);
+       border:1px solid var(--bordo);border-radius:12px;margin-bottom:8px}
+  .app.spenta{background:#1d1517;border-color:#4a2427}
+  .app .nome{flex:1;min-width:0}
+  .app .nome b{display:block;font-size:15px;font-weight:600}
+  .app .nome span{display:block;font-size:12px;color:var(--soft);
+                  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .app .nome em{display:block;font-size:12px;color:#f0a46a;font-style:normal;margin-top:4px}
+  .pallino{width:9px;height:9px;border-radius:50%;background:var(--verde);flex:none}
+  .app.spenta .pallino{background:var(--rosso)}
+
+  /* interruttore */
+  .sw{position:relative;width:50px;height:28px;flex:none}
+  .sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2}
+  .sw i{position:absolute;inset:0;background:#3a4452;border-radius:999px;transition:.2s}
+  .sw i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;
+               border-radius:50%;background:#fff;transition:.2s}
+  .sw input:checked + i{background:var(--verde)}
+  .sw input:checked + i::after{transform:translateX(22px)}
+  .sw input:disabled + i{opacity:.5}
+
+  .nota{font-size:12.5px;color:var(--soft);line-height:1.6;
+        border-top:1px solid var(--bordo);padding-top:14px;margin-top:6px}
+  .caricamento{text-align:center;color:var(--soft);padding:40px 0}
+  dialog{border:1px solid var(--bordo);background:var(--card);color:var(--testo);
+         border-radius:14px;padding:22px;max-width:420px;width:92%}
+  dialog::backdrop{background:rgba(0,0,0,.6)}
+  dialog h3{margin:0 0 6px;font-size:17px}
+  dialog p{margin:0 0 14px;color:var(--soft);font-size:13px}
+  .d-azioni{display:flex;gap:9px;justify-content:flex-end;margin-top:6px}
+</style>
+</head>
+<body>
+
+<section id="login">
+  <h2>Controllo App</h2>
+  <p>Accesso riservato all'amministrazione Gama Service.</p>
+  <input id="email" type="email" placeholder="Email" autocomplete="username">
+  <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+  <button id="btn-entra" class="b-arancio" style="width:100%">Entra</button>
+  <p class="errore" id="err-login"></p>
+</section>
+
+<div id="app" hidden>
+  <header>
+    <h1>Controllo App</h1>
+    <span class="ver" id="versione">v1.0.0</span>
+    <span class="sp"></span>
+    <button id="btn-esci">Esci</button>
+  </header>
+
+  <main>
+    <div class="azioni">
+      <button class="b-verde" id="btn-tutte-on">Accendi tutte</button>
+      <button class="b-rosso" id="btn-tutte-off">Spegni tutte</button>
+      <button id="btn-messaggio">Messaggio di blocco</button>
+    </div>
+    <div id="lista" class="caricamento">Caricamento stato…</div>
+    <p class="nota">
+      Spegnendo un'app chi la apre vede un avviso a tutto schermo e non puo&#768; usarla.
+      Il blocco arriva entro un minuto anche a chi l'ha gia&#768; aperta, e allo stesso modo
+      si sblocca da sola quando riaccendi. Niente va toccato su GitHub.
+    </p>
+  </main>
+</div>
+
+<dialog id="dlg-msg">
+  <h3>Messaggio di blocco</h3>
+  <p>Testo mostrato a chi apre un'app spenta. Vale per tutte le app.</p>
+  <input id="txt-msg" type="text" placeholder="Es. Manutenzione in corso, riprova tra un'ora">
+  <div class="d-azioni">
+    <button id="msg-annulla">Annulla</button>
+    <button class="b-arancio" id="msg-salva">Salva</button>
+  </div>
+</dialog>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+  from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getFirestore, collection, doc, setDoc, onSnapshot, serverTimestamp }
+  from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const VERSIONE = '1.0.0';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCp7WCI9wWBH1hLNXdYA0LTvRmKYjVo53o",
+  authDomain: "gama-service.firebaseapp.com",
+  projectId: "gama-service",
+  storageBucket: "gama-service.firebasestorage.app",
+  messagingSenderId: "440236038955",
+  appId: "1:440236038955:web:24eaa8dca617b54b1b836e"
+};
+
+const fb   = initializeApp(firebaseConfig);
+const auth = getAuth(fb);
+const db   = getFirestore(fb);
+
+/* ---------- elenco app ---------- */
+const GRUPPI = [
+  { nome: 'PAW', app: [
+    { id:'paw-fornitori',      nome:'Paw Fornitori',        url:'https://servizidc.github.io/Paw-Fornitori-/' },
+    { id:'paw-clienti',        nome:'Scadenziario Clienti', url:'https://servizidc.github.io/Paw-Clienti-/' },
+    { id:'sicurezza-clienti',  nome:'Sicurezza Clienti',    url:'https://servizidc.github.io/sicurezza-clienti/' }
+  ]},
+  { nome: 'Ore e personale', app: [
+    { id:'gestione-ore',        nome:'Gestione Ore',         url:'https://servizidc.github.io/Gestione-ore-gama-service/' },
+    { id:'presenze-gama',       nome:'Presenze Gama',        url:'https://servizidc.github.io/Riepilogo-Ore/' },
+    { id:'planning-operai',     nome:'Planning Operai',      url:'https://servizidc.github.io/Planning-Operai/' },
+    { id:'riepilogo-stipendi',  nome:'Riepilogo Stipendi',   url:'https://servizidc.github.io/RIEPILOGO-STIPENDI-/' },
+    { id:'operai-corsi',        nome:'Operai e Corsi',       url:'https://servizidc.github.io/Operai-e-corsi/' },
+    { id:'appuntamenti-operaio',nome:'Appuntamenti Operaio', url:'https://servizidc.github.io/Appuntamenti-Operaio-di-lavoro-/' }
+  ]},
+  { nome: 'Cantieri e consuntivi', app: [
+    { id:'gestionale-cantiere', nome:'Gestionale Cantiere',  url:'https://servizidc.github.io/gestionale-cantiere/' },
+    { id:'fatture-cantieri',    nome:'Fatture Cantieri',     url:'https://servizidc.github.io/gestione-fatture-cantieri/' },
+    { id:'consuntivi-excel',    nome:'Consuntivi Excel',     url:'https://servizidc.github.io/Gama-consultivi-excell/' },
+    { id:'archivio-word',       nome:'Archivio Word',        url:'https://servizidc.github.io/Riepilogo-Word-consultivi/' },
+    { id:'telecom-dussmann',    nome:'Telecom Dussmann',     url:'https://servizidc.github.io/Telecom-dusman-/' }
+  ]},
+  { nome: 'Dati e strumenti', app: [
+    { id:'dati-aziendali',      nome:'Dati Aziendali',       url:'https://servizidc.github.io/Dati-Gama/' },
+    { id:'dati-bancari',        nome:'Dati Bancari Gabriele',url:'https://servizidc.github.io/Dati-Bancari-Clapis-Gabriele-/' },
+    { id:'note-gama',           nome:'Note Gama Service',    url:'https://servizidc.github.io/Note-gama-/' },
+    { id:'promemoria',          nome:'Promemoria',           url:'https://servizidc.github.io/Promemoria/' },
+    { id:'gama-launcher',       nome:'Gama Launcher',        url:'https://servizidc.github.io/Gama-Laucher/' },
+    { id:'launcher-gabriele',   nome:'Launcher Gabriele',    url:'https://servizidc.github.io/Laucher-gabriele-/' }
+  ]}
+];
+const TUTTE = GRUPPI.flatMap(g => g.app);
+
+let stato = {};          // id -> { attiva, messaggio }
+let messaggioGlobale = '';
+
+/* ---------- login ---------- */
+const $ = s => document.querySelector(s);
+
+$('#btn-entra').onclick = async () => {
+  $('#err-login').textContent = '';
+  $('#btn-entra').disabled = true;
+  try {
+    await signInWithEmailAndPassword(auth, $('#email').value.trim(), $('#password').value);
+  } catch (e) {
+    $('#err-login').textContent = e.code === 'auth/invalid-credential'
+      ? 'Email o password non corretti.' : 'Accesso non riuscito: ' + e.code;
+  }
+  $('#btn-entra').disabled = false;
+};
+$('#password').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btn-entra').click(); });
+$('#btn-esci').onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, u => {
+  $('#login').hidden = !!u;
+  $('#app').hidden   = !u;
+  if (u) ascolta();
+});
+
+/* ---------- lettura stato in tempo reale ---------- */
+function ascolta() {
+  $('#versione').textContent = 'v' + VERSIONE;
+  onSnapshot(collection(db, 'app_stato'), snap => {
+    stato = {};
+    snap.forEach(d => { stato[d.id] = d.data(); });
+    const g = stato['_globale'];
+    if (g && typeof g.messaggio === 'string') messaggioGlobale = g.messaggio;
+    disegna();
+  }, err => {
+    $('#lista').textContent = 'Errore di lettura: ' + err.code;
+  });
+}
+
+function attiva(id) {
+  const s = stato[id];
+  return !s || s.attiva !== false;   // assente = accesa
+}
+
+/* ---------- scrittura ---------- */
+async function imposta(id, acceso) {
+  await setDoc(doc(db, 'app_stato', id), {
+    attiva: acceso,
+    messaggio: messaggioGlobale,
+    aggiornato: serverTimestamp()
+  }, { merge: true });
+}
+async function impostaMolte(lista, acceso) {
+  await Promise.all(lista.map(a => imposta(a.id, acceso)));
+}
+
+/* ---------- interfaccia ---------- */
+function disegna() {
+  const box = document.createElement('div');
+  for (const gruppo of GRUPPI) {
+    const spente = gruppo.app.filter(a => !attiva(a.id)).length;
+    const sez = document.createElement('section');
+    sez.className = 'gruppo';
+    sez.innerHTML =
+      '<div class="gruppo-top"><h2>' + gruppo.nome + '</h2><div class="linea"></div></div>';
+    const top = sez.querySelector('.gruppo-top');
+
+    const bOff = document.createElement('button');
+    bOff.textContent = 'Spegni gruppo'; bOff.className = 'b-rosso';
+    bOff.onclick = () => impostaMolte(gruppo.app, false);
+    const bOn = document.createElement('button');
+    bOn.textContent = 'Accendi gruppo'; bOn.className = 'b-verde';
+    bOn.onclick = () => impostaMolte(gruppo.app, true);
+    top.append(spente === gruppo.app.length ? bOn : bOff);
+
+    for (const a of gruppo.app) {
+      const on = attiva(a.id);
+      const riga = document.createElement('div');
+      riga.className = 'app' + (on ? '' : ' spenta');
+      riga.innerHTML =
+        '<span class="pallino"></span>' +
+        '<div class="nome"><b></b><span></span></div>' +
+        '<label class="sw"><input type="checkbox"><i></i></label>';
+      riga.querySelector('b').textContent = a.nome;
+      riga.querySelector('.nome span').textContent = a.url.replace('https://', '');
+      const chk = riga.querySelector('input');
+      chk.checked = on;
+      chk.onchange = async () => {
+        chk.disabled = true;
+        try { await imposta(a.id, chk.checked); }
+        catch (e) { alert('Non riuscito: ' + e.code); chk.checked = !chk.checked; }
+        chk.disabled = false;
+      };
+      sez.append(riga);
+    }
+    box.append(sez);
+  }
+  const lista = $('#lista');
+  lista.className = '';
+  lista.replaceChildren(...box.children);
+}
+
+/* ---------- azioni generali ---------- */
+$('#btn-tutte-off').onclick = () => {
+  if (confirm('Spegnere tutte le app Gama?')) impostaMolte(TUTTE, false);
+};
+$('#btn-tutte-on').onclick = () => impostaMolte(TUTTE, true);
+
+$('#btn-messaggio').onclick = () => {
+  $('#txt-msg').value = messaggioGlobale;
+  $('#dlg-msg').showModal();
+};
+$('#msg-annulla').onclick = () => $('#dlg-msg').close();
+$('#msg-salva').onclick = async () => {
+  messaggioGlobale = $('#txt-msg').value.trim();
+  await setDoc(doc(db, 'app_stato', '_globale'),
+    { messaggio: messaggioGlobale, aggiornato: serverTimestamp() }, { merge: true });
+  // riallinea le app gia&#768; spente
+  await Promise.all(TUTTE.filter(a => !attiva(a.id)).map(a => imposta(a.id, false)));
+  $('#dlg-msg').close();
+};
+</script>
+</body>
+</html>
