@@ -1,20 +1,27 @@
 /* =========================================================
    BLOCCO APP - Gama Service
-   v1.0.0
+   v1.1.0
    ---------------------------------------------------------
    Da inserire in OGNI app, come primo script dentro <head>:
 
-     <script src="https://servizidc.github.io/pannello-controllo-app/blocco-app.js?v=1"
+     <script src="https://servizidc.github.io/pannello-controllo-app/blocco-app.js?v=2"
              data-app="promemoria"></script>
 
    data-app = l'id dell'app, uguale a quello del pannello.
 
+   Novita' della v1.1.0: l'app spenta non mostra piu' un avviso
+   sopra la pagina, ma diventa una pagina 404. Il contenuto
+   dell'app viene rimosso del tutto, il caricamento fermato e
+   la copia offline (service worker + cache) cancellata, cosi'
+   non resta niente da riaprire finche' non riaccendi.
+
    Funzionamento:
+   - nasconde la pagina finche' non sa se l'app e' accesa
+     (al massimo 4 secondi, poi la mostra comunque)
    - legge app_stato/{id} su Firestore (progetto gama-service)
-   - se attiva === false mostra un pannello a tutto schermo
-     e blocca l'uso dell'app
-   - ricontrolla ogni 60 secondi: se riaccendi dal pannello,
-     l'app si sblocca da sola senza ricaricare
+   - se attiva === false: pagina 404 e app distrutta
+   - ricontrolla ogni 30 secondi: appena riaccendi, la pagina
+     si ricarica da sola
    - se la rete non risponde l'app resta APERTA (fail-open):
      meglio un'app accesa che tutti bloccati per un problema
      di collegamento
@@ -22,10 +29,11 @@
 (function () {
   'use strict';
 
-  var VERSIONE   = '1.0.0';
+  var VERSIONE   = '1.1.0';
   var PROGETTO   = 'gama-service';
   var API_KEY    = 'AIzaSyCp7WCI9wWBH1hLNXdYA0LTvRmKYjVo53o';
-  var INTERVALLO = 60000; // 60 secondi
+  var INTERVALLO = 30000; // 30 secondi
+  var ATTESA_MAX = 4000;  // oltre questo, mostra l'app comunque
 
   var script = document.currentScript;
   var appId  = script && script.getAttribute('data-app');
@@ -39,45 +47,81 @@
             '/databases/(default)/documents/app_stato/' + encodeURIComponent(appId) +
             '?key=' + API_KEY;
 
-  var overlay = null;
+  var bloccata = false;
+  var mostrata = false;
 
-  function mostraBlocco(messaggio) {
-    if (overlay) {
-      var p = overlay.querySelector('.ba-msg');
-      if (p) p.textContent = messaggio;
-      return;
-    }
-    overlay = document.createElement('div');
-    overlay.id = 'blocco-app-overlay';
-    overlay.innerHTML =
-      '<div class="ba-box">' +
-        '<div class="ba-icon">&#9888;</div>' +
-        '<h1>Applicazione non disponibile</h1>' +
-        '<p class="ba-msg"></p>' +
-        '<p class="ba-sub">Il controllo viene ripetuto automaticamente.</p>' +
-      '</div>';
-    var css = document.createElement('style');
-    css.textContent =
-      '#blocco-app-overlay{position:fixed;inset:0;z-index:2147483647;' +
-      'background:#11161d;color:#e9eef5;display:flex;align-items:center;' +
-      'justify-content:center;padding:24px;' +
-      'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}' +
-      '#blocco-app-overlay .ba-box{max-width:460px;text-align:center}' +
-      '#blocco-app-overlay .ba-icon{font-size:56px;color:#f59014;line-height:1}' +
-      '#blocco-app-overlay h1{font-size:22px;margin:18px 0 10px;font-weight:650}' +
-      '#blocco-app-overlay .ba-msg{font-size:16px;line-height:1.55;color:#c3ccd8;margin:0 0 18px}' +
-      '#blocco-app-overlay .ba-sub{font-size:13px;color:#7d8795;margin:0}';
-    document.documentElement.appendChild(css);
-    (document.body || document.documentElement).appendChild(overlay);
-    overlay.querySelector('.ba-msg').textContent = messaggio;
-    document.documentElement.style.overflow = 'hidden';
+  /* --- nasconde la pagina finche' non si sa --- */
+  var stileAttesa = document.createElement('style');
+  stileAttesa.id = 'ba-attesa';
+  stileAttesa.textContent = 'html{visibility:hidden !important}';
+  document.documentElement.appendChild(stileAttesa);
+
+  function mostraApp() {
+    if (mostrata || bloccata) return;
+    mostrata = true;
+    var s = document.getElementById('ba-attesa');
+    if (s) s.remove();
+  }
+  setTimeout(mostraApp, ATTESA_MAX);
+
+  /* --- cancella la copia offline, cosi' non si riapre da cache --- */
+  function cancellaOffline() {
+    try {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations()
+          .then(function (regs) { regs.forEach(function (r) { r.unregister(); }); })
+          .catch(function () {});
+      }
+      if (window.caches && caches.keys) {
+        caches.keys()
+          .then(function (chiavi) { chiavi.forEach(function (k) { caches.delete(k); }); })
+          .catch(function () {});
+      }
+    } catch (e) {}
   }
 
-  function togliBlocco() {
-    if (!overlay) return;
-    overlay.remove();
-    overlay = null;
-    document.documentElement.style.overflow = '';
+  /* --- trasforma la pagina in un 404 --- */
+  function pagina404() {
+    if (bloccata) return;
+    bloccata = true;
+
+    try { window.stop(); } catch (e) {}
+    cancellaOffline();
+
+    document.title = 'Site not found &#183; GitHub Pages';
+
+    var html =
+      '<head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<title>Site not found &#183; GitHub Pages</title>' +
+      '<style>' +
+      'html,body{height:100%;margin:0}' +
+      'body{background:#f1f1f1;color:#4f4f4f;display:flex;align-items:center;' +
+      'justify-content:center;text-align:center;padding:24px;' +
+      'font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}' +
+      '.c{max-width:500px}' +
+      'h1{font-size:60px;font-weight:300;margin:0;color:#9d9d9d;letter-spacing:-1px}' +
+      'h2{font-size:22px;font-weight:400;margin:14px 0 10px;color:#4f4f4f}' +
+      'p{font-size:15px;line-height:1.6;margin:0;color:#7a7a7a}' +
+      '</style></head>' +
+      '<body><div class="c">' +
+      '<h1>404</h1>' +
+      '<h2>There isn’t a GitHub Pages site here.</h2>' +
+      '<p>If you just created this repository, it can take up to ten minutes ' +
+      'before the site starts working.</p>' +
+      '</div></body>';
+
+    try {
+      document.documentElement.innerHTML = html;
+    } catch (e) {
+      document.write('<!DOCTYPE html><html>' + html + '</html>');
+      document.close();
+    }
+
+    // la pagina deve restare visibile: tolgo il velo d'attesa
+    var s = document.getElementById('ba-attesa');
+    if (s) s.remove();
+    document.documentElement.style.visibility = 'visible';
   }
 
   function leggiCampo(campi, nome, predefinito) {
@@ -96,31 +140,27 @@
         return r.json();
       })
       .then(function (dati) {
-        if (!dati) { togliBlocco(); return; }
-        var campi   = dati.fields || {};
-        var attiva  = leggiCampo(campi, 'attiva', true);
-        var msg     = leggiCampo(campi, 'messaggio', '') ||
-                      'Questa applicazione è stata temporaneamente disattivata ' +
-                      'dall’amministratore.';
+        var attiva = dati ? leggiCampo(dati.fields || {}, 'attiva', true) : true;
         if (attiva === false) {
-          mostraBlocco(msg);
+          pagina404();
+        } else if (bloccata) {
+          location.reload();                    // riaccesa: torna l'app
         } else {
-          togliBlocco();
+          mostraApp();
         }
       })
       .catch(function (e) {
         console.warn('[blocco-app ' + VERSIONE + '] controllo non riuscito:', e.message);
-        // fail-open: non blocco nulla
+        mostraApp();                            // fail-open
       });
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', controlla);
-  } else {
-    controlla();
-  }
+  controlla();
   setInterval(controlla, INTERVALLO);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) controlla();
+  });
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted) controlla();               // ritorno con il tasto indietro
   });
 })();
